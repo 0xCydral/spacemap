@@ -1,0 +1,41 @@
+{
+  "capture_command": "python3 scripts/render_demo.py --capture",
+  "render_command": "python3 scripts/render_demo.py",
+  "binary": "target/release/spacemap",
+  "fixture": {
+    "root": "./demo-fixture",
+    "action": "Create six nonempty regular files with distinct byte sizes in a temporary parent directory, then scan the fixture root.",
+    "files": [
+      {
+        "path": "notes.txt",
+        "bytes": 4096
+      },
+      {
+        "path": "assets/logo.bin",
+        "bytes": 49152
+      },
+      {
+        "path": "assets/icons/icon.bin",
+        "bytes": 12288
+      },
+      {
+        "path": "docs/report.bin",
+        "bytes": 32768
+      },
+      {
+        "path": "media/movie.bin",
+        "bytes": 196608
+      },
+      {
+        "path": "media/audio/song.bin",
+        "bytes": 65536
+      }
+    ]
+  },
+  "command": "spacemap -d 3 -w 4 -n 5 ./demo-fixture",
+  "output": "\n== ./demo-fixture  372.0 KiB in 6 files, 0.0s, 0 unreadable (run with sudo to include them) ==\n\n 372.0 KiB  ████████████████████  100.0%  ./demo-fixture\n 260.0 KiB  ██████████████······   69.9%  ├─ media\n  64.0 KiB  █████···············   24.6%  │  └─ audio\n  64.0 KiB  ███·················   17.2%  ├─ assets\n  12.0 KiB  ████················   18.8%  │  └─ icons\n  32.0 KiB  ██··················    8.6%  └─ docs\n\nBiggest files:\n 192.0 KiB  ./demo-fixture/media/movie.bin\n  64.0 KiB  ./demo-fixture/media/audio/song.bin\n  48.0 KiB  ./demo-fixture/assets/logo.bin\n  32.0 KiB  ./demo-fixture/docs/report.bin\n  12.0 KiB  ./demo-fixture/assets/icons/icon.bin\n",
+  "sanitization": [
+    "The scan runs from a temporary parent directory and prints only ./demo-fixture and fixture-relative paths.",
+    "No host paths, usernames, tokens, or unrelated process output are stored."
+  ]
+}

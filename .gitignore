@@ -1,0 +1,10 @@
+/target/
+
+# Rust and editor artifacts
+**/*.rs.bk
+*.pdb
+.idea/
+.vscode/
+
+# macOS metadata
+.DS_Store
