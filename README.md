@@ -1,16 +1,24 @@
 # spacemap
 
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/assets/banner-mobile-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/assets/banner-mobile.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <img src="docs/assets/banner.svg" alt="Illustrative spacemap banner with nested allocated blocks" width="1600" style="width:100%;max-width:1600px;height:auto">
+</picture></p>
+
 **Alpha:** a parallel disk-usage mapper that shows where allocated space goes.
 
 spacemap scans folders in parallel and prints a size-ranked tree plus the largest files. It reports allocated disk blocks rather than apparent file lengths. It can also run as a local MCP server over standard input and output.
 
-<p align="center">
-  <a href="docs/assets/demo.gif">
-    <img src="docs/assets/demo.gif" alt="Animated disk map of a real spacemap scan: 36.4 MiB in 213 files, nested allocation bars for target, release, deps, build and .fingerprint, and the five largest files led by libserde_core at 5.3 MiB" width="960">
-  </a>
-</p>
+<p align="center"><a href="docs/assets/demo.gif"><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo-poster.png">
+  <img src="docs/assets/demo.gif" alt="Animated disk map of a real spacemap scan: 36.4 MiB in 213 files, nested allocation bars for target, release, deps, build and .fingerprint, and the five largest files led by libserde_core at 5.3 MiB" width="1040">
+</picture></a></p>
 
 Recorded from a real run of `target/release/spacemap -d 3 -w 4 -n 5 .` on 2026-11-25: 213 files, 36.4 MiB, almost all of it Cargo build output under `target/release`. The animation replays that captured stdout from `scripts/demo_transcript.json` and runs no product code when rendered. Live results can change with the folder's contents and your filesystem. Rebuild with `python3 scripts/render_demo.py` (needs Pillow); `--check` verifies the GIF.
+
+**Outcome:** the scan found 36.4 MiB in 213 files, led by `libserde_core` at 5.3 MiB. [Open the full-size demo](docs/assets/demo.gif). [Read the text equivalent](#text-equivalent). [See known limits](#known-limits).
 
 <details>
 <summary>Text equivalent</summary>

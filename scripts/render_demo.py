@@ -23,6 +23,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 TRANSCRIPT = ROOT / "scripts" / "demo_transcript.json"
 GIF = ROOT / "docs" / "assets" / "demo.gif"
+POSTER = ROOT / "docs" / "assets" / "demo-poster.png"
 README = ROOT / "README.md"
 
 W, H = 1040, 660
@@ -248,6 +249,20 @@ def fail(msg):
     sys.exit(1)
 
 
+def write_poster():
+    with Image.open(GIF) as gif:
+        gif.seek(gif.n_frames - 1)
+        gif.convert("RGB").save(POSTER, optimize=True)
+
+
+def check_poster(expected):
+    if not POSTER.exists():
+        fail("docs/assets/demo-poster.png is missing; run without --check first")
+    with Image.open(POSTER) as poster:
+        if poster.convert("RGB").tobytes() != expected:
+            fail("demo-poster.png differs from the GIF's final frame")
+
+
 def check():
     try:
         data = load_transcript()
@@ -265,6 +280,7 @@ def check():
     readme = README.read_text(encoding="utf-8")
     for needle, why in (
         ("docs/assets/demo.gif", "image link"),
+        ("demo-poster.png", "reduced-motion poster"),
         ("<details>", "details block"),
         ("Text equivalent", "text equivalent summary"),
         (data["captured_at"], "capture date"),
@@ -283,6 +299,7 @@ def check():
     if len(raw) >= MAX_BYTES:
         fail(f"GIF is {len(raw)} bytes, limit is {MAX_BYTES}")
     seen, total, last = set(), 0, 0
+    final_frame = None
     with Image.open(io.BytesIO(raw)) as im:
         if im.format != "GIF":
             fail("demo.gif is not a GIF")
@@ -292,6 +309,7 @@ def check():
             if im.size != (W, H):
                 fail(f"frame {i} is {im.size}, expected {(W, H)}")
             rgb = im.convert("RGB")
+            final_frame = rgb.tobytes()
             rgb.load()  # fully decodes the frame
             seen.add(hashlib.sha1(rgb.tobytes()).hexdigest())
             last = im.info.get("duration", 0)
@@ -302,6 +320,7 @@ def check():
         fail(f"final hold is {last} ms, need at least 2500 ms")
     if len(seen) < 20:
         fail(f"only {len(seen)} distinct frames; the animation barely moves")
+    check_poster(final_frame)
     print(f"ok decode: {n} frames at {W}x{H}, {len(seen)} distinct, {total} ms, "
           f"final hold {last} ms, {len(raw)} bytes")
 
@@ -325,6 +344,7 @@ def main():
         sys.exit(f"render failed: {e}")
     GIF.parent.mkdir(parents=True, exist_ok=True)
     GIF.write_bytes(raw)
+    write_poster()
     print(f"wrote {GIF.relative_to(ROOT)} ({len(raw)} bytes)")
 
 
