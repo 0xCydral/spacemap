@@ -1,0 +1,65 @@
+name: Bug report
+description: spacemap crashed, hung, printed an error or broke the terminal.
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a size that disagrees with `du`, use the "Wrong size" form instead. A folder counted as unreadable is not a bug by itself: spacemap reports it and suggests `sudo`.
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Text tree
+        - Interactive browser (--tui)
+        - MCP server (spacemap mcp)
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or MCP request
+      description: The exact command you ran, or the JSON-RPC request you sent.
+      render: shell
+      placeholder: spacemap -d 4 ./Documents
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or panic message
+      description: The text the run printed, including standard error. For a terminal left in a bad state, say which terminal you use.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS and terminal
+      placeholder: Ubuntu 24.04, kitty
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Commit and Rust version
+      description: "`git rev-parse --short HEAD` in your checkout, and `rustc --version`."
+      placeholder: 43c1b5a, rustc 1.88.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: "`cargo test` passes on my checkout."
+          required: false

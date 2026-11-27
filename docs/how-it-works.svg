@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 384" width="960" height="384" role="img" aria-labelledby="how-it-works-title how-it-works-desc">
+<title id="how-it-works-title">How spacemap turns folders into a size map</title>
+<desc id="how-it-works-desc">A parallel rayon walk reads each folder, counts allocated disk blocks instead of apparent length, and builds a size-ranked tree that is shown as a text tree, an interactive terminal browser or an MCP stdio reply.</desc>
+<defs>
+<marker id="how-it-works-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#96979b"/></marker>
+</defs>
+
+<!-- panel: its own background, so the diagram reads on GitHub dark and light -->
+<rect x="0.5" y="0.5" width="959" height="383" rx="12" fill="#111217" stroke="#e3e4e8" stroke-opacity="0.22"/>
+
+<!-- eyebrows -->
+<g font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="10" fill="#96979b" letter-spacing="1.5">
+<text x="32" y="40">SCAN</text>
+<text x="32" y="256">OUTPUTS</text>
+</g>
+
+<!-- connectors first, so boxes sit on top -->
+<g fill="none" stroke="#96979b" stroke-width="1.5">
+<path d="M172 102 H212" marker-end="url(#how-it-works-arrow)"/>
+<path d="M412 102 H452" marker-end="url(#how-it-works-arrow)"/>
+<path d="M652 102 H692" marker-end="url(#how-it-works-arrow)"/>
+<path d="M751 148 V188 a8 8 0 0 1 -8 8 H176 a8 8 0 0 0 -8 8 V268" marker-end="url(#how-it-works-arrow)"/>
+<path d="M810 148 V212 a8 8 0 0 1 -8 8 H488 a8 8 0 0 0 -8 8 V268" marker-end="url(#how-it-works-arrow)"/>
+<path d="M869 148 V268" marker-end="url(#how-it-works-arrow)"/>
+</g>
+
+<!-- 1. paths in -->
+<rect x="32" y="56" width="140" height="92" rx="6" fill="#111217"/>
+<rect x="32" y="56" width="140" height="92" rx="6" fill="#e3e4e8" fill-opacity="0.04" stroke="#e3e4e8" stroke-opacity="0.35"/>
+<text x="102" y="94" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e3e4e8">Paths</text>
+<text x="102" y="116" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#96979b">PATH or paths[]</text>
+
+<!-- 2. parallel walk -->
+<rect x="212" y="56" width="200" height="92" rx="6" fill="#111217"/>
+<rect x="212" y="56" width="200" height="92" rx="6" fill="#e3e4e8" fill-opacity="0.04" stroke="#e3e4e8" stroke-opacity="0.35"/>
+<text x="312" y="94" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e3e4e8">Parallel walk</text>
+<text x="312" y="116" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#96979b">rayon, per-folder tasks</text>
+
+<!-- 3. allocated size: the one focal node -->
+<rect x="452" y="56" width="200" height="92" rx="6" fill="#111217"/>
+<rect x="452" y="56" width="200" height="92" rx="6" fill="#fbad37" fill-opacity="0.12" stroke="#fbad37"/>
+<text x="552" y="88" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e3e4e8">Allocated size</text>
+<text x="552" y="110" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#fbad37">blocks × 512 bytes</text>
+<text x="552" y="128" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#96979b">not the apparent length</text>
+
+<!-- 4. size tree -->
+<rect x="692" y="56" width="236" height="92" rx="6" fill="#111217"/>
+<rect x="692" y="56" width="236" height="92" rx="6" fill="#e3e4e8" fill-opacity="0.04" stroke="#e3e4e8" stroke-opacity="0.35"/>
+<text x="810" y="88" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e3e4e8">Size tree</text>
+<text x="810" y="110" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#96979b">biggest first, 50 children per folder</text>
+<text x="810" y="128" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#96979b">hard links once, one filesystem</text>
+
+<!-- 5. text tree -->
+<rect x="32" y="268" width="272" height="84" rx="6" fill="#111217"/>
+<rect x="32" y="268" width="272" height="84" rx="6" fill="#e3e4e8" fill-opacity="0.04" stroke="#e3e4e8" stroke-opacity="0.35"/>
+<text x="168" y="298" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e3e4e8">Text tree</text>
+<text x="168" y="318" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#96979b">spacemap [PATH...]</text>
+<text x="168" y="336" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#96979b">plain text when piped</text>
+
+<!-- 6. tui browser -->
+<rect x="344" y="268" width="272" height="84" rx="6" fill="#111217"/>
+<rect x="344" y="268" width="272" height="84" rx="6" fill="#e3e4e8" fill-opacity="0.04" stroke="#e3e4e8" stroke-opacity="0.35"/>
+<text x="480" y="298" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e3e4e8">Interactive browser</text>
+<text x="480" y="318" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#96979b">spacemap --tui PATH</text>
+<text x="480" y="336" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#96979b">reads the tree directly</text>
+
+<!-- 7. mcp -->
+<rect x="656" y="268" width="272" height="84" rx="6" fill="#111217"/>
+<rect x="656" y="268" width="272" height="84" rx="6" fill="#e3e4e8" fill-opacity="0.04" stroke="#e3e4e8" stroke-opacity="0.35"/>
+<text x="792" y="298" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e3e4e8">MCP stdio server</text>
+<text x="792" y="318" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#96979b">spacemap mcp</text>
+<text x="792" y="336" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#96979b">text report in a JSON-RPC reply</text>
+</svg>

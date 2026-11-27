@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting and FAQ
+    url: https://github.com/0xCydral/spacemap#troubleshooting-and-faq
+    about: Unreadable folders, sizes that differ from du, plain output when piped and a broken terminal after --tui are covered there.

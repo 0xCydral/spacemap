@@ -1,0 +1,75 @@
+name: Wrong size
+description: spacemap reports a size that disagrees with du or with what you expect.
+title: "Wrong size: "
+labels: ["wrong-size"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form when a total, a share or a file size looks wrong. spacemap reports allocated blocks, so it is expected to differ from `du --apparent-size`. Compare it with plain `du -sx PATH` first. Share only paths you are happy to make public.
+  - type: dropdown
+    id: path-type
+    attributes:
+      label: What kind of path did you scan?
+      options:
+        - A folder on a local disk
+        - A network mount
+        - A bind mount or an overlay
+        - A removable drive
+        - A folder with sparse, compressed or copy-on-write files
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: filesystem
+    attributes:
+      label: Filesystem
+      description: The filesystem type of the scanned path, for example from `df -T PATH` on Linux.
+      placeholder: ext4
+    validations:
+      required: true
+  - type: textarea
+    id: spacemap
+    attributes:
+      label: spacemap output
+      description: The command and the summary line plus the tree it printed.
+      render: text
+      placeholder: |
+        $ spacemap -d 1 ./data
+        == ./data  4.0 GiB in 120 files, 0.3s, 0 unreadable ==
+    validations:
+      required: true
+  - type: textarea
+    id: du
+    attributes:
+      label: du output
+      description: The output of `du -sx PATH`, run without `--apparent-size`. Add `du -sxh` if you like.
+      render: text
+      placeholder: |
+        $ du -sx ./data
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: The size you expected and why. Mention hard links, symlinks or other mounts under the path if you know of any.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS and commit
+      description: "Your OS, and `git rev-parse --short HEAD` in your checkout."
+      placeholder: Ubuntu 24.04, 43c1b5a
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I compared with `du -sx` and not with `du --apparent-size`.
+          required: true
+        - label: I read the size entries in the troubleshooting section of the README.
+          required: false
