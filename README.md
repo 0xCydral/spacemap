@@ -10,7 +10,7 @@
 **Where your disk space went: a parallel scan that ranks folders and files by allocated size, in your terminal or from an AI agent.**
 
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="License MIT"></a>
-<img src="https://img.shields.io/badge/Rust-2021_edition-DEA584?style=for-the-badge&logo=rust&logoColor=white" alt="Rust, 2021 edition">
+<img src="https://img.shields.io/badge/Rust-1.88%2B-DEA584?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 1.88 or newer">
 <img src="https://img.shields.io/badge/Platform-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Platform: Linux, the one CI runs on">
 <a href="https://github.com/0xCydral/spacemap/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/0xCydral/spacemap/ci.yml?style=for-the-badge&label=CI" alt="CI status"></a>
 <img src="https://img.shields.io/badge/Status-alpha-orange?style=for-the-badge" alt="Status: alpha">
