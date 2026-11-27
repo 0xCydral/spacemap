@@ -6,33 +6,33 @@ spacemap scans folders in parallel and prints a size-ranked tree plus the larges
 
 <p align="center">
   <a href="docs/assets/demo.gif">
-    <img src="docs/assets/demo.gif" alt="Animated spacemap scan of six files: media ranks first by allocated size, and movie.bin is the largest file" width="960">
+    <img src="docs/assets/demo.gif" alt="Animated disk map of a real spacemap scan: 36.4 MiB in 213 files, nested allocation bars for target, release, deps, build and .fingerprint, and the five largest files led by libserde_core at 5.3 MiB" width="960">
   </a>
 </p>
 
-`spacemap -d 3 -w 4 -n 5 ./demo-fixture` scans six files, ranks `media`, `assets`, and `docs` by allocated size, and lists `media/movie.bin` (192.0 KiB) as the largest file.
+Recorded from a real run of `target/release/spacemap -d 3 -w 4 -n 5 .` on 2026-11-25: 213 files, 36.4 MiB, almost all of it Cargo build output under `target/release`. The animation replays that captured stdout from `scripts/demo_transcript.json` and runs no product code when rendered. Live results can change with the folder's contents and your filesystem. Rebuild with `python3 scripts/render_demo.py` (needs Pillow); `--check` verifies the GIF.
 
 <details>
 <summary>Text equivalent</summary>
 
 ```text
-$ spacemap -d 3 -w 4 -n 5 ./demo-fixture
+$ target/release/spacemap -d 3 -w 4 -n 5 .
 
-== ./demo-fixture  372.0 KiB in 6 files, 0.0s, 0 unreadable (run with sudo to include them) ==
+== .  36.4 MiB in 213 files, 0.0s, 0 unreadable (run with sudo to include them) ==
 
- 372.0 KiB  ████████████████████  100.0%  ./demo-fixture
- 260.0 KiB  ██████████████······   69.9%  ├─ media
-  64.0 KiB  █████···············   24.6%  │  └─ audio
-  64.0 KiB  ███·················   17.2%  ├─ assets
-  12.0 KiB  ████················   18.8%  │  └─ icons
-  32.0 KiB  ██··················    8.6%  └─ docs
+  36.4 MiB  ████████████████████  100.0%  .
+  36.0 MiB  ████████████████████   99.1%  └─ target
+  36.0 MiB  ████████████████████  100.0%     └─ release
+  31.4 MiB  █████████████████···   87.1%        ├─ deps
+   3.5 MiB  ██··················    9.7%        ├─ build
+ 464.0 KiB  ····················    1.3%        └─ .fingerprint
 
 Biggest files:
- 192.0 KiB  ./demo-fixture/media/movie.bin
-  64.0 KiB  ./demo-fixture/media/audio/song.bin
-  48.0 KiB  ./demo-fixture/assets/logo.bin
-  32.0 KiB  ./demo-fixture/docs/report.bin
-  12.0 KiB  ./demo-fixture/assets/icons/icon.bin
+   5.3 MiB  ./target/release/deps/libserde_core-f058e0d710a9cb87.rlib
+   5.2 MiB  ./target/release/deps/libserde_core-f058e0d710a9cb87.rmeta
+   4.4 MiB  ./target/release/deps/librayon-a4a6a914e9b66868.rlib
+   4.4 MiB  ./target/release/deps/librayon-a4a6a914e9b66868.rmeta
+   2.0 MiB  ./target/release/deps/libserde_json-cff28b6eee6396fc.rlib
 ```
 
 </details>

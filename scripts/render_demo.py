@@ -1,266 +1,331 @@
 #!/usr/bin/env python3
-"""Render and verify the README's real spacemap workflow demo.
+"""Render docs/assets/demo.gif from the recorded output of a real spacemap run.
 
-    python3 scripts/render_demo.py
-    python3 scripts/render_demo.py --check
-    python3 scripts/render_demo.py --selftest
+    python3 scripts/render_demo.py          # write docs/assets/demo.gif
+    python3 scripts/render_demo.py --check  # verify the GIF, transcript and README
 
-Recapture the real binary output and rebuild the deterministic GIF:
-
-    python3 scripts/render_demo.py --capture
-
-Requires Pillow and DejaVu Sans Mono. Set SPACEMAP_DEMO_FONT to use another
-monospace font. Capture uses target/release/spacemap and a temporary fixture.
+The renderer executes no product code and touches no network. Every number,
+path and label on screen is parsed from the recorded stdout in
+scripts/demo_transcript.json. Needs Pillow.
 """
 
 import argparse
+import hashlib
 import io
 import json
-import os
-from pathlib import Path
 import re
-import subprocess
-import tempfile
+import sys
+from functools import lru_cache
+from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, ImageSequence
+from PIL import Image, ImageDraw, ImageFont
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parent.parent
 TRANSCRIPT = ROOT / "scripts" / "demo_transcript.json"
 GIF = ROOT / "docs" / "assets" / "demo.gif"
-COMMAND = "spacemap -d 3 -w 4 -n 5 ./demo-fixture"
-FIXTURE_FILES = (
-    ("notes.txt", 4096),
-    ("assets/logo.bin", 49152),
-    ("assets/icons/icon.bin", 12288),
-    ("docs/report.bin", 32768),
-    ("media/movie.bin", 196608),
-    ("media/audio/song.bin", 65536),
+README = ROOT / "README.md"
+
+W, H = 1040, 660
+STEP_MS = 50  # 20 fps
+T_END = 6.4  # seconds until every element is in place
+HOLD_MS = 3000  # final frame stays on screen
+MAX_BYTES = 3 * 1024 * 1024
+REQUIRED_KEYS = (
+    "schema_version", "captured_at", "command", "exit_code", "stdout",
+    "stderr", "network", "provenance", "rebuild_command",
 )
 
-WIDTH, HEIGHT = 960, 500
-BAR, PAD, LINE = 34, 20, 24
-FONT = ImageFont.truetype(os.environ.get("SPACEMAP_DEMO_FONT", "DejaVuSansMono.ttf"), 16)
-SMALL = ImageFont.truetype(os.environ.get("SPACEMAP_DEMO_FONT", "DejaVuSansMono.ttf"), 13)
-BG, CHROME, FG, MUTED, GREEN = (13, 17, 23), (22, 27, 34), (201, 209, 217), (125, 133, 144), (63, 185, 80)
-PALETTE = Image.new("P", (1, 1))
-PALETTE.putpalette([component for color in (BG, CHROME, FG, MUTED, GREEN) for component in color] + [0] * (768 - 15))
-FINAL_HOLD_MS = 2600
+# Amber Ops on dark graphite: amber = data, blue = actions, gray = secondary.
+GROUND = (19, 21, 25)
+PANEL = (27, 30, 35)
+BORDER = (46, 51, 59)
+TRACK = (38, 42, 49)
+TEXT = (230, 232, 235)
+MUTED = (138, 145, 155)
+AMBER = (245, 165, 36)
+BLUE = (90, 169, 255)
+
+HEADER_BOX = (14, 14, 1026, 92)
+LEFT_BOX = (14, 104, 659, 624)  # 645 px = 62% of the canvas
+RIGHT_BOX = (672, 104, 1026, 624)  # 354 px = 34%
+
+FONTS = (
+    ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+     "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"),
+    ("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+     "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf"),
+    ("/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf",
+     "/usr/share/fonts/truetype/noto/NotoSansMono-Bold.ttf"),
+)
+
+UNITS = {"B": 1, "KiB": 1024, "MiB": 1024**2, "GiB": 1024**3}
+HEADER_RE = re.compile(r"^== (.+?)  ([\d.]+ \w+) in (\d+) files, [\d.]+s, (\d+) unreadable")
+ROW_RE = re.compile(r"^\s*([\d.]+) (B|KiB|MiB|GiB)\s+[█·]+\s+([\d.]+)%  (.*)$")
+FILE_RE = re.compile(r"^\s*([\d.]+) (B|KiB|MiB|GiB)  (\./.+)$")
+
+
+def font(size, bold=False):
+    return _font(size, bold)
+
+
+@lru_cache(maxsize=None)
+def _font(size, bold):
+    for regular, heavy in FONTS:
+        path = heavy if bold else regular
+        if Path(path).exists():
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default(size)  # deterministic fallback, bundled with Pillow
+
+
+# ---------------------------------------------------------------- parsing
+
+def parse(stdout):
+    """Turn the recorded stdout into the numbers the picture needs."""
+    head, tree, files, in_files = None, [], [], False
+    for line in stdout.split("\n"):
+        if line.startswith("== "):
+            m = HEADER_RE.match(line)
+            if m:
+                head = {"root": m.group(1), "total": m.group(2),
+                        "files": m.group(3), "unreadable": m.group(4)}
+        elif line == "Biggest files:":
+            in_files = True
+        elif not in_files and (m := ROW_RE.match(line)):
+            text = m.group(4)
+            idx = next((i for i, c in enumerate(text) if c in "├└"), -1)
+            tree.append({
+                "size": f"{m.group(1)} {m.group(2)}",
+                "bytes": float(m.group(1)) * UNITS[m.group(2)],
+                "pct": m.group(3) + "%",
+                "label": text[idx:] if idx >= 0 else text,
+                "depth": 0 if idx < 0 else 1 + idx // 3,
+            })
+        elif in_files and (m := FILE_RE.match(line)):
+            path = m.group(3)
+            name = path.rsplit("/", 1)[1]
+            files.append({
+                "size": f"{m.group(1)} {m.group(2)}",
+                "bytes": float(m.group(1)) * UNITS[m.group(2)],
+                "dir": path[: -len(name)], "name": name,
+            })
+    if not head or not tree or not files:
+        raise ValueError("transcript stdout does not look like spacemap output")
+    return head, tree, files
 
 
 def load_transcript():
     data = json.loads(TRANSCRIPT.read_text(encoding="utf-8"))
-    files = data["fixture"]["files"]
-    sizes = [item["bytes"] for item in files]
-    if len(files) != 6 or len(set(sizes)) != 6:
-        raise ValueError("the demo fixture must contain six distinct file sizes")
-    if data["command"] != COMMAND:
-        raise ValueError("transcript command does not match the capture command")
-    output = data["output"]
-    if not output.startswith("\n== ./demo-fixture ") or "\nBiggest files:\n" not in output:
-        raise ValueError("transcript is missing the real tree or largest-file report")
-    largest = sorted(FIXTURE_FILES, key=lambda item: item[1], reverse=True)[:5]
-    for path, _ in largest:
-        if Path(path).name not in output:
-            raise ValueError(f"transcript is missing largest fixture file {path}")
+    missing = [k for k in REQUIRED_KEYS if k not in data]
+    if missing:
+        raise ValueError(f"transcript is missing keys: {missing}")
     return data
 
 
-def sanitize_output(output, temporary_parent):
-    output = output.replace(str(temporary_parent), ".")
-    return re.sub(r"(in \d+ files, )\d+\.\d+(s,)", r"\g<1>0.0\g<2>", output)
+# ---------------------------------------------------------------- drawing
+
+def mix(a, b, k):
+    return tuple(round(a[i] + (b[i] - a[i]) * k) for i in range(3))
 
 
-def make_frames(data):
-    command = data["command"]
-    lines = [("$ ", "", FG)]
-    frames, durations = [], []
-
-    def snap(duration, cursor=False):
-        image = Image.new("RGB", (WIDTH, HEIGHT), BG)
-        draw = ImageDraw.Draw(image)
-        draw.rectangle((0, 0, WIDTH, BAR), fill=CHROME)
-        draw.text((PAD, BAR / 2), "spacemap / real allocated-size scan", font=SMALL, fill=MUTED, anchor="lm")
-        draw.text((WIDTH - PAD, BAR / 2), "6-file fixture", font=SMALL, fill=MUTED, anchor="rm")
-        visible = lines[-((HEIGHT - BAR - 2 * PAD) // LINE):]
-        for row, (prompt, text, color) in enumerate(visible):
-            y = BAR + PAD + row * LINE
-            if prompt:
-                draw.text((PAD, y), prompt, font=FONT, fill=GREEN)
-                x = PAD + FONT.getlength(prompt)
-            else:
-                x = PAD
-            draw.text((x, y), text, font=FONT, fill=color)
-        if cursor and visible:
-            prompt, text, _ = visible[-1]
-            x = PAD + FONT.getlength(prompt + text) + 2
-            y = BAR + PAD + (len(visible) - 1) * LINE
-            draw.rectangle((x, y + 2, x + FONT.getlength("M") - 1, y + 19), fill=FG)
-        frames.append(image.quantize(palette=PALETTE, dither=Image.Dither.NONE))
-        durations.append(duration)
-
-    snap(350, cursor=True)
-    typed = ""
-    for end in range(2, len(command) + 1, 2):
-        typed = command[:end]
-        lines[-1] = ("$ ", typed, FG)
-        snap(45, cursor=True)
-    if len(typed) != len(command):
-        lines[-1] = ("$ ", command, FG)
-        snap(45, cursor=True)
-    snap(250, cursor=True)
-
-    for text in data["output"].splitlines():
-        color = GREEN if text == "Biggest files:" else FG
-        lines.append(("", text, color))
-        if not text:
-            duration = 60
-        elif text.startswith("== "):
-            duration = 160
-        elif text == "Biggest files:":
-            duration = 180
-        elif "KiB" in text:
-            duration = 120
-        else:
-            duration = 100
-        snap(duration)
-    snap(FINAL_HOLD_MS)
-    return frames, durations
+def lin(t, start, dur):
+    return min(max((t - start) / dur, 0.0), 1.0)
 
 
-def render_gif(data):
-    frames, durations = make_frames(data)
-    buffer = io.BytesIO()
-    frames[0].save(
-        buffer,
-        format="GIF",
-        save_all=True,
-        append_images=frames[1:],
-        duration=durations,
-        loop=0,
-        optimize=True,
-        disposal=1,
-    )
-    return buffer.getvalue()
+def ease(x):
+    return 1 - (1 - x) ** 3
 
 
-def inspect_gif(source):
-    with Image.open(source) as image:
-        width, height = image.size
-        durations = []
-        pixels = []
-        for frame in ImageSequence.Iterator(image):
-            frame.load()
-            durations.append(frame.info.get("duration", 0))
-            pixels.append(frame.convert("RGB").tobytes())
-        return width, height, durations, pixels
+def text(d, xy, s, size, color, bold=False, anchor="ls"):
+    d.text(xy, s, font=font(size, bold), fill=color, anchor=anchor)
 
 
-def check_gif(path):
-    width, height, durations, _ = inspect_gif(path)
-    size = path.stat().st_size
-    total = sum(durations)
-    final_hold = durations[-1]
-    if not 800 <= width <= 1000:
-        raise ValueError(f"GIF width must be 800-1000 px, got {width}")
-    if not 5000 <= total <= 15000:
-        raise ValueError(f"GIF duration must be 5-15 seconds, got {total / 1000:.2f}s")
-    if size >= 2 * 1024 * 1024:
-        raise ValueError(f"GIF must be under 2 MiB, got {size} bytes")
-    if not 2000 <= final_hold <= 3000:
-        raise ValueError(f"final result hold must be 2-3 seconds, got {final_hold / 1000:.2f}s")
-    return width, height, len(durations), total, final_hold, size
+@lru_cache(maxsize=None)
+def base(command, exit_code, stats, bar_note, top_n):
+    """Static layer: ground, panels and every label that never moves."""
+    big = Image.new("RGB", (W * 2, H * 2), GROUND)
+    bd = ImageDraw.Draw(big)
+    for box in (HEADER_BOX, LEFT_BOX, RIGHT_BOX):
+        bd.rounded_rectangle([c * 2 for c in box], radius=16, fill=PANEL, outline=BORDER, width=2)
+    pill_w = round(font(12).getlength(f"exit {exit_code}")) + 18
+    pill_x = 34 + round(font(13).getlength("$ " + command)) + 16
+    bd.rounded_rectangle([pill_x * 2, 60 * 2, (pill_x + pill_w) * 2, 78 * 2], radius=18,
+                         outline=BLUE, width=2)
+    for x in (835, 925):
+        bd.line([(x * 2, 30 * 2), (x * 2, 76 * 2)], fill=BORDER, width=2)
+    img = big.resize((W, H), Image.LANCZOS)
+
+    d = ImageDraw.Draw(img)
+    text(d, (34, 46), "spacemap", 24, AMBER, bold=True)
+    text(d, (34, 74), "$", 13, BLUE, bold=True)
+    text(d, (50, 74), command, 13, BLUE)
+    text(d, (pill_x + 9, 74), f"exit {exit_code}", 12, BLUE)
+    for x, (value, label) in zip((690, 855, 940), stats):
+        text(d, (x, 56), value, 26, AMBER, bold=True)
+        text(d, (x, 76), label, 11, MUTED)
+    text(d, (34, 134), "Allocated size by folder", 12, MUTED)
+    text(d, (639, 134), bar_note, 11, MUTED, anchor="rs")
+    text(d, (690, 134), "Largest files", 12, MUTED)
+    text(d, (1008, 134), f"top {top_n}", 11, MUTED, anchor="rs")
+    return img
 
 
-def capture():
-    binary = ROOT / "target" / "release" / "spacemap"
-    if not binary.is_file():
-        raise SystemExit("target/release/spacemap is missing; build the release binary first")
-    with tempfile.TemporaryDirectory(prefix="spacemap-demo-") as temporary:
-        parent = Path(temporary)
-        fixture = parent / "demo-fixture"
-        fixture.mkdir()
-        for index, (name, size) in enumerate(FIXTURE_FILES, start=1):
-            path = fixture / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(bytes([index]) * size)
-        env = os.environ.copy()
-        env["PATH"] = str(binary.parent) + os.pathsep + env.get("PATH", "")
-        result = subprocess.run(
-            COMMAND,
-            shell=True,
-            cwd=parent,
-            env=env,
-            text=True,
-            capture_output=True,
-            timeout=10,
-            check=True,
-        )
-        output = sanitize_output(result.stdout, parent)
-    data = {
-        "capture_command": "python3 scripts/render_demo.py --capture",
-        "render_command": "python3 scripts/render_demo.py",
-        "binary": "target/release/spacemap",
-        "fixture": {
-            "root": "./demo-fixture",
-            "action": "Create six nonempty regular files with distinct byte sizes in a temporary parent directory, then scan the fixture root.",
-            "files": [{"path": name, "bytes": size} for name, size in FIXTURE_FILES],
-        },
-        "command": COMMAND,
-        "output": output,
-        "sanitization": [
-            "The scan runs from a temporary parent directory and prints only ./demo-fixture and fixture-relative paths.",
-            "No host paths, usernames, tokens, or unrelated process output are stored.",
-        ],
-    }
-    TRANSCRIPT.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    GIF.parent.mkdir(parents=True, exist_ok=True)
-    GIF.write_bytes(render_gif(data))
+def frame(t, command, exit_code, head, tree, files, captured):
+    total = head["total"]
+    stats = ((total, "total size"), (head["files"], "files"), (head["unreadable"], "unreadable"))
+    img = base(command, exit_code, stats, f"bar width = share of {total}", len(files)).copy()
+    d = ImageDraw.Draw(img)
+    text(d, (34, 644), f"Recorded real output, captured {captured}. Live results can change.",
+         11, MUTED)
+    text(d, (1006, 644), "rendered from scripts/demo_transcript.json", 11, MUTED, anchor="rs")
+
+    # Left: nested allocation bars, widths from the recorded sizes.
+    indent, track_w = 18, 605 - 3 * 18
+    root_bytes = tree[0]["bytes"]
+    for i, row in enumerate(tree):
+        start = 0.5 + 0.5 * i
+        a_label = lin(t, start, 0.25)
+        if a_label == 0:
+            continue
+        a_value = lin(t, start + 0.3, 0.3)
+        x = 34 + row["depth"] * indent
+        top = 152 + 80 * i
+        text(d, (x, top + 16), row["label"], 13, mix(PANEL, TEXT, a_label))
+        if a_value > 0:
+            text(d, (639, top + 16), row["pct"], 12, mix(PANEL, MUTED, a_value), anchor="rs")
+            text(d, (577, top + 16), row["size"], 13, mix(PANEL, AMBER, a_value), bold=True,
+                 anchor="rs")
+        d.rectangle([x, top + 24, x + track_w, top + 44], fill=mix(PANEL, TRACK, a_label))
+        fill_w = round(ease(lin(t, start, 0.9)) * row["bytes"] / root_bytes * track_w)
+        if fill_w > 0:
+            d.rectangle([x, top + 24, x + fill_w - 1, top + 44], fill=AMBER)
+
+    # Right: ranked largest files, bars relative to the biggest.
+    biggest = files[0]["bytes"]
+    for j, f in enumerate(files):
+        start = 4.2 + 0.4 * j
+        a = lin(t, start, 0.35)
+        if a == 0:
+            continue
+        top = 152 + 90 * j + round((1 - ease(a)) * 8)
+        text(d, (690, top + 16), f["size"], 15, mix(PANEL, AMBER, a), bold=True)
+        text(d, (1008, top + 16), f"#{j + 1}", 12, mix(PANEL, MUTED, a), anchor="rs")
+        d.rectangle([690, top + 24, 1007, top + 29], fill=mix(PANEL, TRACK, a))
+        fill_w = round(ease(lin(t, start + 0.1, 0.5)) * f["bytes"] / biggest * 318)
+        if fill_w > 0:
+            d.rectangle([690, top + 24, 690 + fill_w - 1, top + 29], fill=AMBER)
+        text(d, (690, top + 46), f["dir"], 11, mix(PANEL, MUTED, a))
+        text(d, (690, top + 64), f["name"], 12, mix(PANEL, TEXT, a))
+    return img
 
 
-def selftest():
-    data = load_transcript()
-    parent = str(ROOT / "not-recorded")
-    dirty = f"== {parent}/demo-fixture  1.0 KiB in 1 files, 0.003s, 0 unreadable =="
-    assert sanitize_output(dirty, parent) == "== ./demo-fixture  1.0 KiB in 1 files, 0.0s, 0 unreadable =="
-    frames, durations = make_frames(data)
-    assert frames[-1].tobytes() == frames[-2].tobytes()
-    assert durations[-1] == FINAL_HOLD_MS
-    _, _, decoded_durations, _ = inspect_gif(io.BytesIO(render_gif(data)))
-    assert 2000 <= decoded_durations[-1] <= 3000
-    assert 5000 <= sum(decoded_durations) <= 15000
-    print("selftest: ok (fixture sizes, path sanitization, final hold, full GIF decode)")
+# ---------------------------------------------------------------- encoding
+
+def build(data):
+    """Return the GIF as bytes. Pure function of the transcript, Pillow and the font."""
+    head, tree, files = parse(data["stdout"])
+    args = (data["command"], data["exit_code"], head, tree, files, data["captured_at"])
+    count = round(T_END * 1000 / STEP_MS) + 1
+    frames = [frame(i * STEP_MS / 1000, *args) for i in range(count)]
+
+    samples = [frames[i] for i in range(0, count, 14)] + [frames[-1]]
+    mosaic = Image.new("RGB", (W, H * len(samples)))
+    for k, im in enumerate(samples):
+        mosaic.paste(im, (0, H * k))
+    pal = mosaic.quantize(256, Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    out = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in frames]
+
+    buf = io.BytesIO()
+    out[0].save(buf, "GIF", save_all=True, append_images=out[1:], loop=0, optimize=False,
+                duration=[STEP_MS] * (count - 1) + [HOLD_MS])
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------- checking
+
+def fail(msg):
+    print(f"FAIL {msg}")
+    print("RESULT fail")
+    sys.exit(1)
+
+
+def check():
+    try:
+        data = load_transcript()
+        head, tree, files = parse(data["stdout"])
+    except (OSError, ValueError) as e:
+        fail(f"transcript: {e}")
+    if data["exit_code"] != 0 or data["stderr"] != "":
+        fail("transcript must record a clean run (exit 0, empty stderr)")
+    sha = data["provenance"].get("stdout_sha256")
+    if sha != hashlib.sha256(data["stdout"].encode("utf-8")).hexdigest():
+        fail("provenance.stdout_sha256 does not match stdout")
+    print(f"ok transcript: {head['total']} in {head['files']} files, "
+          f"{len(tree)} tree rows, {len(files)} files, exit 0")
+
+    readme = README.read_text(encoding="utf-8")
+    for needle, why in (
+        ("docs/assets/demo.gif", "image link"),
+        ("<details>", "details block"),
+        ("Text equivalent", "text equivalent summary"),
+        (data["captured_at"], "capture date"),
+        ("Live results can change", "live-results note"),
+        (data["stdout"].strip("\n"), "verbatim stdout"),
+    ):
+        if needle not in readme:
+            fail(f"README is missing {why}")
+    if "demo-fixture" in readme:
+        fail("README still refers to the old demo-fixture example")
+    print("ok README: link, date, note and verbatim stdout present")
+
+    if not GIF.exists():
+        fail(f"{GIF} does not exist; run without --check first")
+    raw = GIF.read_bytes()
+    if len(raw) >= MAX_BYTES:
+        fail(f"GIF is {len(raw)} bytes, limit is {MAX_BYTES}")
+    seen, total, last = set(), 0, 0
+    with Image.open(io.BytesIO(raw)) as im:
+        if im.format != "GIF":
+            fail("demo.gif is not a GIF")
+        n = im.n_frames
+        for i in range(n):
+            im.seek(i)
+            if im.size != (W, H):
+                fail(f"frame {i} is {im.size}, expected {(W, H)}")
+            rgb = im.convert("RGB")
+            rgb.load()  # fully decodes the frame
+            seen.add(hashlib.sha1(rgb.tobytes()).hexdigest())
+            last = im.info.get("duration", 0)
+            total += last
+    if not 8000 <= total <= 10000:
+        fail(f"duration {total} ms is outside 8000-10000 ms")
+    if last < 2500:
+        fail(f"final hold is {last} ms, need at least 2500 ms")
+    if len(seen) < 20:
+        fail(f"only {len(seen)} distinct frames; the animation barely moves")
+    print(f"ok decode: {n} frames at {W}x{H}, {len(seen)} distinct, {total} ms, "
+          f"final hold {last} ms, {len(raw)} bytes")
+
+    if build(data) != raw:
+        fail("regenerated GIF differs from docs/assets/demo.gif "
+             "(a different Pillow or monospace font changes the bytes; "
+             f"this run used Pillow {Image.__version__}); rerun without --check")
+    print("ok determinism: regenerated GIF is byte-identical")
+    print("RESULT pass")
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    action = parser.add_mutually_exclusive_group()
-    action.add_argument("--capture", action="store_true", help="recapture real binary output and rebuild the GIF")
-    action.add_argument("--check", action="store_true", help="fully decode and verify the committed GIF")
-    action.add_argument("--selftest", action="store_true", help="run plain renderer assertions")
-    args = parser.parse_args()
-    if args.selftest:
-        selftest()
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--check", action="store_true", help="verify instead of writing")
+    if p.parse_args().check:
+        check()
         return
-    if args.capture:
-        capture()
-        data = load_transcript()
-    else:
-        data = load_transcript()
-        if not args.check:
-            GIF.parent.mkdir(parents=True, exist_ok=True)
-            GIF.write_bytes(render_gif(data))
-    if args.check:
-        width, height, count, total, hold, size = check_gif(GIF)
-        if GIF.read_bytes() != render_gif(data):
-            raise ValueError("GIF does not match the deterministic transcript render")
-        print("check: ok (full decode and deterministic renderer match)")
-        print(f"gif: {width}x{height}, {count} frames, {total / 1000:.2f}s, {size / 1024:.1f} KiB")
-        print(f"final hold: {hold / 1000:.2f}s")
-    else:
-        width, height, count, total, hold, size = check_gif(GIF)
-        action = "captured with the real release binary" if args.capture else "rendered from the transcript"
-        print(f"demo: {len(FIXTURE_FILES)} files, {action}")
-        print(f"gif: {width}x{height}, {count} frames, {total / 1000:.2f}s, {size / 1024:.1f} KiB; final hold {hold / 1000:.2f}s")
+    try:
+        raw = build(load_transcript())
+    except (OSError, ValueError) as e:
+        sys.exit(f"render failed: {e}")
+    GIF.parent.mkdir(parents=True, exist_ok=True)
+    GIF.write_bytes(raw)
+    print(f"wrote {GIF.relative_to(ROOT)} ({len(raw)} bytes)")
 
 
 if __name__ == "__main__":
