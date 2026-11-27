@@ -13,37 +13,12 @@ spacemap scans folders in parallel and prints a size-ranked tree plus the larges
 
 <p align="center"><a href="docs/assets/demo.gif"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo-poster.png">
-  <img src="docs/assets/demo.gif" alt="Animated disk map of a real spacemap scan: 36.4 MiB in 213 files, nested allocation bars for target, release, deps, build and .fingerprint, and the five largest files led by libserde_core at 5.3 MiB" width="1040">
+  <img src="docs/assets/demo.gif" alt="Terminal recording of spacemap scanning a checkout of the ratatui repository: the coloured size tree, then the interactive browser opening ratatui-widgets and its src folder, with size bars, file counts and the five largest files" width="1040">
 </picture></a></p>
 
-Recorded from a real run of `target/release/spacemap -d 3 -w 4 -n 5 .` on 2026-11-25: 213 files, 36.4 MiB, almost all of it Cargo build output under `target/release`. The animation replays that captured stdout from `scripts/demo_transcript.json` and runs no product code when rendered. Live results can change with the folder's contents and your filesystem. Rebuild with `python3 scripts/render_demo.py` (needs Pillow); `--check` verifies the GIF.
+The demo is a live [vhs](https://github.com/charmbracelet/vhs) recording of the real binary scanning a public checkout of ratatui, made with `vhs docs/demo.tape`.
 
-**Outcome:** the scan found 36.4 MiB in 213 files, led by `libserde_core` at 5.3 MiB. [Open the full-size demo](docs/assets/demo.gif). [Read the text equivalent](#text-equivalent). [See known limits](#known-limits).
-
-<details>
-<summary>Text equivalent</summary>
-
-```text
-$ target/release/spacemap -d 3 -w 4 -n 5 .
-
-== .  36.4 MiB in 213 files, 0.0s, 0 unreadable (run with sudo to include them) ==
-
-  36.4 MiB  ████████████████████  100.0%  .
-  36.0 MiB  ████████████████████   99.1%  └─ target
-  36.0 MiB  ████████████████████  100.0%     └─ release
-  31.4 MiB  █████████████████···   87.1%        ├─ deps
-   3.5 MiB  ██··················    9.7%        ├─ build
- 464.0 KiB  ····················    1.3%        └─ .fingerprint
-
-Biggest files:
-   5.3 MiB  ./target/release/deps/libserde_core-f058e0d710a9cb87.rlib
-   5.2 MiB  ./target/release/deps/libserde_core-f058e0d710a9cb87.rmeta
-   4.4 MiB  ./target/release/deps/librayon-a4a6a914e9b66868.rlib
-   4.4 MiB  ./target/release/deps/librayon-a4a6a914e9b66868.rmeta
-   2.0 MiB  ./target/release/deps/libserde_json-cff28b6eee6396fc.rlib
-```
-
-</details>
+**Interactive mode:** `spacemap --tui [PATH]` (or `-i`) opens a read-only browser. `j`/`k` or the arrow keys move, `Enter`/`l`/`Right` opens a folder, `h`/`Left`/`Backspace` goes up, `g`/`G` jump to the top or bottom, `q` or `Esc` quits.
 
 ## Features
 
@@ -84,6 +59,7 @@ cargo build --release
 
 ```text
 spacemap [-d DEPTH] [-w CHILDREN] [-n TOPFILES] [PATH...]
+spacemap --tui [PATH]
 spacemap mcp
 spacemap --help
 ```
@@ -93,6 +69,7 @@ spacemap --help
 | `-d`, `--depth` | 3 | Tree levels below the root. |
 | `-w`, `--width` | 8 | Children shown per folder. |
 | `-n`, `--files` | 20 | Largest files listed. |
+| `-i`, `--tui` | | Interactive browser for one `PATH`. |
 | `-h`, `--help` | | Show usage. |
 
 With no `PATH`, spacemap scans only the current directory (`.`). This is intentional: there is no machine-wide default. Pass one or more explicit folders to scan elsewhere. Relative and absolute paths are accepted.
@@ -163,7 +140,7 @@ spacemap has no configuration file, environment file, or persistent state. CLI f
 
 ```sh
 cargo fmt --check
-cargo clippy -- -D warnings
+cargo clippy --all-targets -- -D warnings
 cargo test
 cargo build --release
 ```
