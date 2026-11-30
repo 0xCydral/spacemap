@@ -13,12 +13,9 @@
 <img src="https://img.shields.io/badge/Rust-1.88%2B-DEA584?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 1.88 or newer">
 <img src="https://img.shields.io/badge/Platform-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Platform: Linux, the one CI runs on">
 <a href="https://github.com/0xCydral/spacemap/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/0xCydral/spacemap/ci.yml?style=for-the-badge&label=CI" alt="CI status"></a>
-<img src="https://img.shields.io/badge/Status-alpha-orange?style=for-the-badge" alt="Status: alpha">
+<img src="https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge" alt="Version 1.0.0">
 
 </div>
-
-> [!WARNING]
-> spacemap is alpha. Output and the MCP schema may change before 1.0. Windows is not supported.
 
 **Users:** [What this is](#what-this-is) · [Status](#status) · [How it works](#how-it-works) · [What you need](#what-you-need) · [Install](#install) · [Run it](#run-it) · [Interactive mode](#interactive-mode) · [Use it from an AI agent (MCP)](#use-it-from-an-ai-agent-mcp) · [Troubleshooting and FAQ](#troubleshooting-and-faq) · [Contributing](#contributing) · [Legal](#legal)
 
@@ -41,7 +38,7 @@ The recording runs `spacemap -d 2 -n 5 ratatui`, then `spacemap --tui ratatui`, 
 
 ## Status
 
-Alpha. The scanner, the text tree and the browser run end to end and have tests. The MCP server is deliberately small.
+Version 1.0.0. The scanner, the text tree and the browser run end to end and have tests. The MCP server is deliberately small. Windows is not supported.
 
 | Area | State |
 |---|---|
@@ -320,7 +317,7 @@ vhs docs/demo.tape
 
 ### Known limits
 
-- This is alpha software. Output and MCP schemas may change before 1.0.
+- Treat a change to the output format or the MCP schema as a breaking change for whatever parses it, and pin the version if that matters.
 - Directory-read and metadata failures are counted as unreadable. Concurrent file changes make counts approximate, and a result is not a transactional snapshot.
 - Allocated size can differ from logical file size, especially for sparse, compressed, encrypted or copy-on-write files.
 - Directory metadata is included for child folders. The scan root's own directory blocks are not added.
