@@ -21,6 +21,10 @@
 
 **Developers:** [For developers](#for-developers)
 
+### Trusted by
+
+[![M8ven Score](https://m8ven.ai/badge/mcp/0xcydral-spacemap-9syfxz?v=c584d734414591cc6c4cb92d2229a267)](https://m8ven.ai/mcp/0xcydral-spacemap-9syfxz?s=readme)
+
 ## What this is
 
 You point spacemap at one or more folders. It scans them in parallel and prints a size-ranked tree plus the largest files. Each folder shows its share of its parent, so the biggest consumers are at the top of every level.
