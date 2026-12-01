@@ -255,7 +255,7 @@ For code changes, read [CONTRIBUTING.md](CONTRIBUTING.md). In short: keep a pull
 
 ## Legal
 
-spacemap is read-only. It reads folder listings and file metadata, changes nothing on disk and sends nothing over a network.
+spacemap is read-only. It reads folder listings and file metadata, changes nothing on disk and sends nothing over a network. See the [privacy policy](PRIVACY.md).
 
 The demo scans a public checkout of the ratatui repository. spacemap is not affiliated with that project.
 

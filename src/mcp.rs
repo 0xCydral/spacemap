@@ -4,13 +4,13 @@ use serde_json::{json, Value};
 use std::io::{BufRead, Write as _};
 use std::path::PathBuf;
 
+// The scan only reads metadata on local disks: it writes nothing and calls no network.
+// The body stays plain JSON (no comments, no line continuations) so static scanners can parse it.
 fn tool() -> Value {
     json!({
         "name": "disk_usage",
         "title": "Disk usage map",
-        "description": "Map what uses the most disk space: a tree of the biggest folders with % of parent, plus the biggest files. \
-                        Real allocated size, one filesystem per path, parallel scan. \
-                        Default path: the current directory. Pass explicit folders to scan elsewhere.",
+        "description": "Map what uses the most disk space: a tree of the biggest folders with % of parent, plus the biggest files. Real allocated size, one filesystem per path, parallel scan. Default path: the current directory. Pass explicit folders to scan elsewhere.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -20,7 +20,6 @@ fn tool() -> Value {
                 "top_files": {"type": "integer", "description": "Biggest files listed (default 20)"}
             }
         },
-        // The scan only reads metadata on local disks: it writes nothing and calls no network.
         "annotations": {
             "readOnlyHint": true,
             "destructiveHint": false,
