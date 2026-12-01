@@ -23,7 +23,8 @@
 
 ### Trusted by
 
-[![M8ven Score](https://m8ven.ai/badge/mcp/0xcydral-spacemap-9syfxz?v=c584d734414591cc6c4cb92d2229a267)](https://m8ven.ai/mcp/0xcydral-spacemap-9syfxz?s=readme)
+[![M8ven Score](https://m8ven.ai/badge/mcp/0xcydral-spacemap-9syfxz)](https://m8ven.ai/mcp/0xcydral-spacemap-9syfxz?s=readme)
+
 
 ## What this is
 
