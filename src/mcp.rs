@@ -4,9 +4,10 @@ use serde_json::{json, Value};
 use std::io::{BufRead, Write as _};
 use std::path::PathBuf;
 
-pub fn serve() {
-    let tool = json!({
+fn tool() -> Value {
+    json!({
         "name": "disk_usage",
+        "title": "Disk usage map",
         "description": "Map what uses the most disk space: a tree of the biggest folders with % of parent, plus the biggest files. \
                         Real allocated size, one filesystem per path, parallel scan. \
                         Default path: the current directory. Pass explicit folders to scan elsewhere.",
@@ -18,8 +19,19 @@ pub fn serve() {
                 "width": {"type": "integer", "description": "Children shown per folder (default 8)"},
                 "top_files": {"type": "integer", "description": "Biggest files listed (default 20)"}
             }
+        },
+        // The scan only reads metadata on local disks: it writes nothing and calls no network.
+        "annotations": {
+            "readOnlyHint": true,
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false
         }
-    });
+    })
+}
+
+pub fn serve() {
+    let tool = tool();
     let stdout = std::io::stdout();
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
@@ -72,5 +84,23 @@ pub fn serve() {
             "{}",
             json!({"jsonrpc": "2.0", "id": id, "result": result})
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tool_declares_all_four_hints_as_booleans() {
+        let a = &tool()["annotations"];
+        for (hint, want) in [
+            ("readOnlyHint", true),
+            ("destructiveHint", false),
+            ("idempotentHint", true),
+            ("openWorldHint", false),
+        ] {
+            assert_eq!(a[hint].as_bool(), Some(want), "{hint}");
+        }
     }
 }

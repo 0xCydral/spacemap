@@ -11,7 +11,7 @@
 
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="License MIT"></a>
 <img src="https://img.shields.io/badge/Rust-1.88%2B-DEA584?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 1.88 or newer">
-<img src="https://img.shields.io/badge/Platform-Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Platform: Linux, the one CI runs on">
+<img src="https://img.shields.io/badge/Platform-Linux%20%7C%20macOS-FCC624?style=for-the-badge" alt="Platform: Linux and macOS, both run in CI">
 <a href="https://github.com/0xCydral/spacemap/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/0xCydral/spacemap/ci.yml?style=for-the-badge&label=CI" alt="CI status"></a>
 <img src="https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge" alt="Version 1.0.0">
 
@@ -50,7 +50,7 @@ Version 1.0.0. The scanner, the text tree and the browser run end to end and hav
 | Text tree | Works. Covered by unit tests and CLI tests. |
 | Interactive browser (`--tui`) | Works. Navigation and rendering have tests. |
 | MCP stdio server | Minimal. One tool, no authentication. Try it with your client before you rely on it. |
-| Platforms | Unix-like systems. CI runs Ubuntu only. Windows is not supported. |
+| Platforms | Linux and macOS. CI builds and tests both on every push. Windows is not supported. |
 
 ## How it works
 
@@ -65,7 +65,7 @@ Version 1.0.0. The scanner, the text tree and the browser run end to end and hav
 
 | | |
 |---|---|
-| **OS** | Linux. Tested in CI on Ubuntu. macOS and other Unix-like systems use the same Unix metadata calls, but CI does not run them. |
+| **OS** | Linux or macOS. CI tests both, on Ubuntu and on macOS. Other Unix-like systems use the same Unix metadata calls, but CI does not run them. |
 | **Toolchain** | A current stable Rust toolchain with Cargo, to build from source. The browser dependency, ratatui 0.30, declares Rust 1.88 as its minimum. |
 | **Permissions** | Read access to every folder you want counted. Unreadable entries are counted and reported, not hidden. |
 | **Terminal** | Needed for `--tui` only. The text tree and the MCP server work without one. |
